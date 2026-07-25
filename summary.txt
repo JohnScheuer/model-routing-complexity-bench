@@ -1,0 +1,94 @@
+model-routing-complexity-bench
+Author: Joao Felipe De Souza
+Year: 2026
+
+Overview
+--------
+This project benchmarks real-time complexity-based routing policies for LLM serving.
+Given an incoming request, the router decides whether to send it to a small model or
+a large model before executing inference.
+
+The core question is:
+  Which routing signal gives the best trade-off between cost savings, quality
+  preservation, and hard-request protection?
+
+The benchmark evaluates five router types against a random baseline and an oracle
+upper bound across six workload regimes.
+
+Router Policies
+---------------
+- always_large:             baseline, no routing
+- always_small:             aggressive cost reduction, high quality risk
+- random_router:            control, matched offload fraction
+- length_based_router:      uses prompt length as difficulty proxy
+- perplexity_based_router:  uses draft-model perplexity as difficulty signal
+- perplexity_length_router: combines perplexity with expected output length
+- confidence_based_router:  uses draft-model token confidence
+- oracle_router:            theoretical upper bound using true difficulty
+
+Workloads
+---------
+- easy_heavy:        60% easy requests
+- balanced_mix:      35/35/30 easy/medium/hard split
+- hard_heavy:        60% hard requests
+- short_hard:        short prompts, mostly hard tasks
+- long_easy:         long prompts, mostly easy tasks
+- ambiguous_middle:  60% medium difficulty, hard to separate
+
+Main Findings
+-------------
+1. perplexity_length_router is the best deployable router in all 6 workloads.
+   It combines difficulty signal with decode cost awareness.
+
+2. At exactly matched offload volume, smart routing delivers 10-18 score points
+   above random routing. That is a 30 to 50 percent improvement.
+   This confirms that selection quality matters as much as offload volume.
+
+3. Smart routing earns its advantage through quality protection.
+   It achieves 2-5pp lower quality drop than random at the same offload count.
+
+4. A 3 percent quality budget is achievable safely across all workloads,
+   saving 21-56 percent of serving cost with low hard misroute risk.
+
+5. Beyond 5 percent quality budget, savings increase substantially but hard
+   misroute risk becomes elevated, requiring careful threshold calibration.
+
+6. Length-based routing is catastrophically unreliable.
+   It sends 100 percent of hard requests to the small model in 4 of 6 workloads.
+
+7. Adding output-length awareness to the perplexity signal beats complexity-only
+   routing because decode dominates 82-91 percent of serving cost.
+
+8. Routing value scales with workload heterogeneity.
+   In easy-dominated workloads, any routing strategy is profitable.
+   In mixed workloads, signal quality determines the outcome.
+
+Artifacts
+---------
+results/summary.csv
+results/best_configs.csv
+results/best_deployable.csv
+results/decision_map.csv
+results/quality_budget_best.csv
+results/deployment_recommendations.csv
+results/random_control.csv
+
+plots/01_cost_vs_quality_*.png
+plots/02_misroutes_*.png
+plots/03_output_vs_savings_*.png
+plots/04_frontier_*_*.png
+plots/05_exact_random_control_*.png
+plots/06_deployment_recommendations_*.png
+
+Limitations
+-----------
+This benchmark is a calibrated simulation. It does not run real inference.
+Quality scores are proxy models calibrated from prior benchmarks.
+Router overhead costs are estimated, not measured end-to-end.
+Results represent relative comparisons between routing strategies,
+not absolute production latency or cost predictions.
+
+Author
+------
+Joao Felipe De Souza
+2026
